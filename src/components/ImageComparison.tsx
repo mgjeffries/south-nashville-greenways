@@ -1,5 +1,5 @@
-import { useState, useRef, useCallback } from 'react'
-import { ChevronsLeftRight } from 'lucide-react'
+import { useState, useRef, useCallback, useEffect } from 'react'
+import { ChevronsLeftRight, Maximize2, Minimize2 } from 'lucide-react'
 
 interface ImageComparisonProps {
   leftSrc: string
@@ -11,8 +11,25 @@ interface ImageComparisonProps {
 
 export default function ImageComparison({ leftSrc, leftAlt, rightSrc, rightAlt, caption }: ImageComparisonProps) {
   const [position, setPosition] = useState(50)
+  const [isFullscreen, setIsFullscreen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const isDragging = useRef(false)
+
+  useEffect(() => {
+    if (!isFullscreen) return
+
+    const previousOverflow = document.body.style.overflow
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsFullscreen(false)
+    }
+
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isFullscreen])
 
   const updatePosition = useCallback((clientX: number) => {
     if (!containerRef.current) return
@@ -29,14 +46,13 @@ export default function ImageComparison({ leftSrc, leftAlt, rightSrc, rightAlt, 
   const handleMouseUp = useCallback(() => {
     isDragging.current = false
     document.removeEventListener('mousemove', handleMouseMove)
-    document.removeEventListener('mouseup', handleMouseUp)
   }, [handleMouseMove])
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     e.preventDefault()
     isDragging.current = true
     document.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('mouseup', handleMouseUp)
+    document.addEventListener('mouseup', handleMouseUp, { once: true })
   }, [handleMouseMove, handleMouseUp])
 
   const handleTouchMove = useCallback((e: React.TouchEvent) => {
@@ -49,8 +65,28 @@ export default function ImageComparison({ leftSrc, leftAlt, rightSrc, rightAlt, 
   }, [updatePosition])
 
   return (
-    <figure className="image-comparison">
-      <div className="image-comparison-container" ref={containerRef}>
+    <figure
+      className={`image-comparison${isFullscreen ? ' image-comparison-fullscreen' : ''}`}
+      role={isFullscreen ? 'dialog' : undefined}
+      aria-modal={isFullscreen || undefined}
+      aria-label={isFullscreen ? 'Image comparison' : undefined}
+      tabIndex={isFullscreen ? -1 : undefined}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) setIsFullscreen(false)
+      }}
+    >
+      <div className="image-comparison-controls">
+        <button
+          className="image-comparison-fullscreen-toggle"
+          type="button"
+          aria-label={isFullscreen ? 'Exit full screen comparison' : 'View comparison full screen'}
+          aria-expanded={isFullscreen}
+          onClick={() => setIsFullscreen((current) => !current)}
+        >
+          {isFullscreen ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
+        </button>
+      </div>
+      <div className="image-comparison-container" ref={containerRef} onClick={(event) => event.stopPropagation()}>
         <img className="image-comparison-img" src={rightSrc} alt={rightAlt} />
         <img
           className="image-comparison-img image-comparison-overlay"
